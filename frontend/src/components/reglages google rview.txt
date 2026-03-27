@@ -1,0 +1,142 @@
+Très bonne question — pour passer d’avis **fictifs (simulés)** à des **avis réels Google**, tu dois **connecter ton application React à l'API Google Places** et **récupérer les vrais avis de ta fiche Google Business**. Voici comment faire pas à pas.
+
+---
+
+## 🧩 Étapes pour supprimer les faux avis et afficher les vrais
+
+---
+
+### ✅ 1. **Créer (ou vérifier) ta fiche Google Business**
+
+Si ce n’est pas encore fait :
+👉 [https://www.google.com/intl/fr\_fr/business/](https://www.google.com/intl/fr_fr/business/)
+
+Crée une fiche au nom de **Prime Riviera VTC** et fais-la valider par Google (code par courrier, téléphone ou e-mail).
+
+---
+
+### ✅ 2. **Créer un projet Google Cloud & obtenir une API Key**
+
+1. Va sur : [https://console.cloud.google.com/](https://console.cloud.google.com/)
+2. Crée un projet (ex. : `prime-riviera-vtc`)
+3. Active l’API suivante :
+
+   * **Places API**
+4. Gère les identifiants :
+
+   * Crée une **clé API**
+   * Restreins-la aux domaines ou IPs de ton site + à l’usage de **Places API** uniquement
+
+---
+
+### ✅ 3. **Récupérer l'identifiant `place_id` de ta fiche**
+
+Tu as besoin du `place_id` de ton entreprise pour récupérer les avis.
+
+Utilise ce lien pour le trouver :
+👉 [https://developers.google.com/maps/documentation/places/web-service/place-id](https://developers.google.com/maps/documentation/places/web-service/place-id)
+
+Tu entres :
+`Prime Riviera VTC, Nice, France`
+
+Il te retournera un `place_id` comme :
+
+```
+ChIJyxxxxxxyyzzzzzz...
+```
+
+---
+
+### ✅ 4. **Appeler l’API Google Places pour les avis**
+
+Voici un exemple d’appel que tu peux faire côté **back-end** (Node.js, Express...) ou via **un proxy API** sécurisé :
+
+```bash
+GET https://maps.googleapis.com/maps/api/place/details/json
+  ?place_id=TON_PLACE_ID
+  &fields=name,rating,reviews
+  &key=TA_CLE_API
+```
+
+---
+
+### ✅ 5. **Afficher les avis dans React**
+
+Modifie ton composant pour remplacer les `googleReviews` simulés par ceux récupérés depuis l'API :
+
+```jsx
+import { useEffect, useState } from 'react';
+
+const GoogleReviews = () => {
+  const [reviews, setReviews] = useState([]);
+  const [averageRating, setAverageRating] = useState(0);
+
+  useEffect(() => {
+    fetch('/api/google-reviews') // tu crées un endpoint en back-end ou proxy
+      .then(res => res.json())
+      .then(data => {
+        if (data.result?.reviews) {
+          setReviews(data.result.reviews);
+          const avg = data.result.reviews.reduce((sum, r) => sum + r.rating, 0) / data.result.reviews.length;
+          setAverageRating(avg);
+        }
+      });
+  }, []);
+
+  ...
+};
+```
+
+---
+
+## 💡 Pourquoi tu **ne dois pas appeler l’API directement depuis React** :
+
+* Ta **clé API serait exposée dans le code frontend** (donc potentiellement volée).
+* C’est mieux de créer un **endpoint `/api/google-reviews`** côté back-end (Node.js, Next.js API route, PHP, etc.) qui gère l’appel à Google avec la clé.
+
+---
+
+### 🛠️ Exemple d'API Proxy (Node.js + Express) :
+
+```js
+const express = require('express');
+const fetch = require('node-fetch');
+const app = express();
+const PORT = 3001;
+
+app.get('/api/google-reviews', async (req, res) => {
+  const placeId = 'TON_PLACE_ID';
+  const apiKey = 'TA_CLE_API';
+  const url = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=name,rating,reviews&key=${apiKey}`;
+
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: 'Erreur lors de la récupération des avis Google' });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`API running on http://localhost:${PORT}`);
+});
+```
+
+---
+
+## ✅ Résultat attendu
+
+* Tu n’as plus besoin d’écrire les avis à la main.
+* Les vrais avis s’affichent automatiquement dans ton site.
+* Tu mets ton site à jour **en temps réel** avec ta réputation Google.
+
+---
+
+Souhaites-tu que je t’aide à :
+
+* écrire un `endpoint` pour Next.js ?
+* mettre en place ce système chez Vercel ou un autre hébergeur ?
+* sécuriser ta clé API ?
+
+Je peux te guider étape par étape.
